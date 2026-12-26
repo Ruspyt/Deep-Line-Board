@@ -1,4 +1,5 @@
 import os, sys, ctypes
+from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QLabel, QPushButton
 from PyQt6.QtGui import QIcon
 from PyQt6.QtCore import Qt

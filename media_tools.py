@@ -1,13 +1,14 @@
 import requests
 import cv2
 from PyQt6.QtWidgets import (
-    QGraphicsPixmapItem, QGraphicsItem, QFileDialog,
+    QGraphicsPixmapItem, QGraphicsItem, QFileDialog, QGraphicsProxyWidget,
     QInputDialog, QMessageBox, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel
 )
 from PyQt6.QtGui import QPixmap, QImage
-from PyQt6.QtCore import QTimer, QUrl
+from PyQt6.QtCore import QTimer, QUrl, Qt
 from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PyQt6.QtMultimediaWidgets import QGraphicsVideoItem
+from PyQt6.QtWebEngineWidgets import QWebEngineView
 from lang import TEXTS
 
 class CameraOverlay:
@@ -52,18 +53,50 @@ class CameraOverlay:
                 img = QImage(rgb.data, w, h, ch * w, QImage.Format.Format_RGB888).copy()
                 self.item.setPixmap(QPixmap.fromImage(img))
 
+class MovableWebProxy(QGraphicsProxyWidget):
+    def __init__(self, header_height=36, close_btn=None):
+        super().__init__()
+        self._header_height = header_height
+        self._close_btn = close_btn
+        self._drag_offset = None
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and event.pos().y() <= self._header_height:
+            if self._close_btn and self._close_btn.geometry().contains(event.pos().toPoint()):
+                super().mousePressEvent(event)
+                return
+            self._drag_offset = event.scenePos() - self.pos()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._drag_offset is not None:
+            self.setPos(event.scenePos() - self._drag_offset)
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self._drag_offset is not None:
+            self._drag_offset = None
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
 def add_web_widget_to_board(scene, url: str):
-    from PyQt6.QtWebEngineWidgets import QWebEngineView
     container = QWidget()
-    container.resize(640, 420)
+    container.resize(760, 500)
     layout = QVBoxLayout(container)
     layout.setContentsMargins(4, 4, 4, 4)
+    layout.setSpacing(4)
 
     bar = QHBoxLayout()
-    lbl = QLabel(f"🌐 {url[:45]}")
+    lbl = QLabel(f"🌐 {url[:50]} (потяни за панель)")
     close_btn = QPushButton("✖")
     close_btn.setFixedWidth(28)
     bar.addWidget(lbl)
+    bar.addStretch()
     bar.addWidget(close_btn)
     layout.addLayout(bar)
 
@@ -71,11 +104,22 @@ def add_web_widget_to_board(scene, url: str):
     view.setUrl(QUrl(url))
     layout.addWidget(view)
 
-    proxy = scene.addWidget(container)
-    proxy.setFlags(QGraphicsItem.GraphicsItemFlag.ItemIsMovable)
+    proxy = MovableWebProxy(header_height=36, close_btn=close_btn)
+    proxy.setWidget(container)
+    proxy.setFlags(
+        QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
+        | QGraphicsItem.GraphicsItemFlag.ItemIsFocusable
+    )
     proxy.setPos(80, 60)
     proxy.setZValue(4)
-    close_btn.clicked.connect(lambda: scene.removeItem(proxy))
+    scene.addItem(proxy)
+
+    def close_browser():
+        view.setUrl(QUrl("about:blank"))
+        scene.removeItem(proxy)
+        container.deleteLater()
+
+    close_btn.clicked.connect(close_browser)
 
 def handle_media_insert(parent, scene, lang: str, players_list: list):
     url, ok = QInputDialog.getText(parent, "Media", TEXTS[lang]["url_prompt"])

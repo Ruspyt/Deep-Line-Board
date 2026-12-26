@@ -1,5 +1,9 @@
 import copy, json
-from PyQt6.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsPathItem
+from PyQt6.QtWidgets import (
+    QGraphicsView, QGraphicsScene, QGraphicsPathItem,
+    QGraphicsProxyWidget, QGraphicsPixmapItem
+)
+from PyQt6.QtMultimediaWidgets import QGraphicsVideoItem
 from PyQt6.QtGui import QPainter, QPen, QColor
 from PyQt6.QtCore import Qt
 from lang import TEXTS
@@ -22,6 +26,14 @@ class BoardCanvas(QGraphicsView):
         self.last_point, self.preview_item, self.current_stroke = None, None, None
         self.strokes_data, self.redo_stack, self.media_players = [], [], []
         self.undo_streak = 0
+        self._interacting_with_item = False
+
+    def _is_interactive_item(self, item):
+        while item is not None:
+            if isinstance(item, (QGraphicsProxyWidget, QGraphicsPixmapItem, QGraphicsVideoItem)):
+                return True
+            item = item.parentItem()
+        return False
 
     def set_surface(self, surface: str):
         self.surface = surface
@@ -31,6 +43,13 @@ class BoardCanvas(QGraphicsView):
         draw_board_background(self.surface, painter, rect)
 
     def mousePressEvent(self, event):
+        item = self.itemAt(event.pos())
+        if self._is_interactive_item(item):
+            self._interacting_with_item = True
+            super().mousePressEvent(event)
+            return
+
+        self._interacting_with_item = False
         if event.button() != Qt.MouseButton.LeftButton:
             return
         pos = self.mapToScene(event.pos())
@@ -54,6 +73,9 @@ class BoardCanvas(QGraphicsView):
             self.current_stroke = {"type": "stroke", "pts": [(pos.x(), pos.y())], "color": c.name(), "width": w}
 
     def mouseMoveEvent(self, event):
+        if self._interacting_with_item:
+            super().mouseMoveEvent(event)
+            return
         if self.last_point is None:
             return
         pos = self.mapToScene(event.pos())
@@ -72,6 +94,10 @@ class BoardCanvas(QGraphicsView):
             self.last_point = pos
 
     def mouseReleaseEvent(self, event):
+        if self._interacting_with_item:
+            self._interacting_with_item = False
+            super().mouseReleaseEvent(event)
+            return
         if self.last_point and self.preview_item:
             pos = snap_to_grid_if_needed(self.surface, self.mapToScene(event.pos()))
             if self.shape_mode == "arrow":
