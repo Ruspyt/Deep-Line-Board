@@ -51,7 +51,7 @@ class MainWindow(QMainWindow):
         self.surf_box.currentIndexChanged.connect(lambda: (self.canvas.set_surface(self.surf_box.currentData()), self.sync_tools_with_surface()))
 
         self.theme_lbl, self.theme_box = QLabel(), QComboBox()
-        for k in ("dark", "light", "system", "custom"):
+        for k in ("dark", "light", "cyberpunk", "dracula", "nord", "forest", "newyear", "system", "custom"):
             self.theme_box.addItem("", k)
         self.theme_box.currentIndexChanged.connect(self.on_theme_changed)
 
