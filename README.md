@@ -45,6 +45,7 @@ Esc
 Запуск из исходного кода
 
 pip install PyQt6 PyQt6-WebEngine opencv-python requests
+
 python launcher.py
 
 Лицензия
